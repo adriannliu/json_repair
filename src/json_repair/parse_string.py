@@ -665,6 +665,8 @@ def _handle_right_delimiter_candidate(
                 return True, next_char, False
             return False, char, True
         elif self.context.current == ContextValues.OBJECT_KEY:
+            if _quoted_object_member_follows(self, 0):
+                return False, char, True
             self.log(
                 "While parsing a string in Object Key context, we detected a quoted section that would have closed the string but has a different meaning here, ignoring it",
             )

@@ -1,3 +1,5 @@
+import pytest
+
 from src.json_repair.json_repair import repair_json
 
 
@@ -149,3 +151,31 @@ def test_parse_object_merge_at_the_end() -> None:
         repair_json('{"key1": "value1"}, "key2": "value2", "key3": "value3"}')
         == '{"key1": "value1", "key2": "value2", "key3": "value3"}'
     )
+
+
+def test_parse_object_orphan_quoted_key_followed_by_member() -> None:
+    assert repair_json('{"a": 1, "orphan", "b": 2}', return_objects=True) == {"a": 1, "orphan": "", "b": 2}
+    assert repair_json('{"a", "b": 2}', return_objects=True) == {"a": "", "b": 2}
+    assert repair_json("{'a': 1, 'orphan', 'b': 2}", return_objects=True) == {"a": 1, "orphan": "", "b": 2}
+    assert repair_json('{"a": 1, "orphan", b: 2}', return_objects=True) == {"a": 1, "orphan": "", "b": 2}
+    assert repair_json('{"a": ["choice: no | yes"], "no", "b": 2}', return_objects=True) == {
+        "a": ["choice: no | yes"],
+        "no": "",
+        "b": 2,
+    }
+    assert repair_json('{"a": ["choice: no | yes"] "no", "b": 2}', return_objects=True) == {
+        "a": ["choice: no | yes"],
+        "no": "",
+        "b": 2,
+    }
+    assert repair_json('{"a": 1, "orphan", /* comment */ "b": 2}', return_objects=True) == {
+        "a": 1,
+        "orphan": "",
+        "b": 2,
+    }
+    # Keys with unescaped inner quotes still stay intact when no member follows a comma.
+    assert repair_json('{"foo "bar" baz": 1}', return_objects=True) == {'foo "bar" baz': 1}
+    assert repair_json('{"a, "b", c": 1}', return_objects=True) == {'a, "b", c': 1}
+    # Missing ':' after an orphan key still fails in strict mode.
+    with pytest.raises(ValueError, match="Missing ':'"):
+        repair_json('{"a": 1, "orphan", "b": 2}', strict=True)

@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Any, cast
 
+from .parse_string import _object_member_starts_at, _scroll_comment_prefixed_member_start
 from .parser_schema import ObjectSchemaConfig, resolve_parser_object_schema
 from .utils.constants import MISSING_VALUE, STRING_DELIMITERS, JSONReturnType
 from .utils.json_context import ContextValues
@@ -487,7 +488,12 @@ def parse_object(
                 "While parsing an object we missed a : after a key",
             )
 
-        self.index += 1
+        next_member_is_following = char == "," and _object_member_starts_at(
+            self,
+            _scroll_comment_prefixed_member_start(self, 1),
+        )
+        if not next_member_is_following:
+            self.index += 1
         prop_schema, extra_schemas, drop_property = _resolve_object_property_schema(
             self,
             schema_repairer,
